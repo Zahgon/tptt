@@ -59,68 +59,10 @@ class LiZACallback(TrainerCallback):
         self.switch_period = int(switch_period)
 
     def on_step_end(self, args, state, control, **kwargs):
-        current_step = state.global_step
-        transition_step = self.transition_step
-
-        # Ensure current_step and transition_step are plain ints
-        current_step = ensure_int(current_step)
-        transition_step = ensure_int(transition_step)
-
-        # Select mag_weight or enable/disable linear attention according to mode
-        if self.mode == "constant":
-            # Set mag_weight to final_weight for constant mode
-            weight = self.final_weight
-            for _, module in self.model.named_modules():
-                if hasattr(module, "memory_gate"):
-                    module.memory_gate.mag_weight = torch.tensor(weight)
-
-        elif self.mode == "gradual":
-            if current_step <= transition_step:
-                weight = self.initial_weight + (
-                    self.final_weight - self.initial_weight
-                ) * (current_step / transition_step)
-            else:
-                weight = self.final_weight
-            for _, module in self.model.named_modules():
-                if hasattr(module, "memory_gate"):
-                    module.memory_gate.mag_weight = torch.tensor(weight)
-
-        elif self.mode == "cyclic":
-            idx = current_step % len(self.weight_list)
-            weight = self.weight_list[idx]
-            for _, module in self.model.named_modules():
-                if hasattr(module, "memory_gate"):
-                    module.memory_gate.mag_weight = torch.tensor(weight)
-
-        elif self.mode == "switch":
-            # Alternately enable/disable linear attention every switch_period steps
-            disable = (current_step // self.switch_period) % 2 == 0
-            for _, module in self.model.named_modules():
-                if isinstance(module, LiZAttention):
-                    module.disable_linear_attn = disable
-
-        elif self.mode == "ramp":
-            # Ramp mag_weight from 0 to 1 over transition_step steps
-            ramp = torch.linspace(0, 1, steps=seq_len, device=device, dtype=dtype)
-            progress = min(current_step / transition_step, 1.0)
-            new_weights = progress * ramp
-
-        else:
-            raise ValueError(f"Unknown mode: {self.mode}")
+        pass
 
     def on_log(self, args, state, control, logs=None, **kwargs):
-        mag_weight = None
-        disable_linear_attn = None
-        # Log the current mag_weight and disable_linear_attn
-        for _, module in self.model.named_modules():
-            if isinstance(module, LiZAttention):
-                mag_weight = getattr(module, "mag_weight", None)
-                disable_linear_attn = getattr(module, "disable_linear_attn", None)
-                break
-        if mag_weight is not None and logs is not None:
-            logs["mag_weight"] = float(mag_weight)
-        if disable_linear_attn is not None and logs is not None:
-            logs["disable_linear_attn"] = bool(disable_linear_attn)
+        pass
 
 
 def ensure_int(value: Union[int, tuple, list]) -> int:
@@ -139,9 +81,4 @@ class SaveBestModelCallback(TrainerCallback):
         self.best_metric = float("inf")
 
     def on_evaluate(self, args, state, control, metrics=None, **kwargs):
-        if metrics is not None and "eval_loss" in metrics:
-            if metrics["eval_loss"] < self.best_metric:
-                self.best_metric = metrics["eval_loss"]
-                control.should_save = True  # Trigger save
-            else:
-                control.should_save = False  # Skip save
+        pass
